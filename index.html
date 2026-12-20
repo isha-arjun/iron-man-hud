@@ -849,10 +849,10 @@ function buildProceduralHelmet(M){
     podCore.rotation.z=Math.PI/2; podCore.position.set(side*1.16,-.02,-.30); g.add(podCore);
   });
 
-  var neck=new THREE.Mesh(new THREE.CylinderGeometry(.70,.88,.46,36,1,true),M.dark);
-  neck.position.set(0,-1.54,-.34); g.add(neck);
-  var neckRing=new THREE.Mesh(new THREE.TorusGeometry(.79,.06,12,44),M.redDark);
-  neckRing.rotation.x=Math.PI/2; neckRing.position.set(0,-1.38,-.34); g.add(neckRing);
+  /* slim tucked neck seal — no flared skirt / rim ring (reads as a
+     base platform under the face) */
+  var neck=new THREE.Mesh(new THREE.CylinderGeometry(.56,.64,.36,36,1,true),M.dark);
+  neck.position.set(0,-1.48,-.34); g.add(neck);
 
   /* --- gold faceplate on a top pivot (flips open) --- */
   var pivot=new THREE.Group(); pivot.position.set(0,1.32,0); g.add(pivot);
@@ -1015,18 +1015,15 @@ function buildMK85Helmet(parts){
   var lip=new THREE.Mesh(parts.lowerLip, mat(.30,true));
   lip.position.set(0,.15,.20); jawPivot.add(lip);
 
-  /* neck seal: the MK85 model ends at the jaw, so hair and neck below
-     the chin used to show under the shell. A dark suit collar under
-     the jaw closes that gap and sells the full enclosure. */
+  /* neck seal: the MK85 model ends at the jaw, so a slim dark suit
+     collar tucked INSIDE the jaw silhouette closes the gap under the
+     chin. It must never flare wider than the jaw or carry a rim ring
+     — the old wide flared skirt + torus read as a display-stand
+     "base platform" sitting under the wearer's face. */
   var neckMat=new THREE.MeshStandardMaterial({color:0x14161c,metalness:.55,
     roughness:.5,side:THREE.DoubleSide,envMapIntensity:.9});
-  var neck=new THREE.Mesh(new THREE.CylinderGeometry(.88,1.04,.66,40,1,true),neckMat);
-  neck.scale.set(1,1,1.18); neck.position.set(0,-1.60,-.12); g.add(neck);
-  var collarMat=new THREE.MeshStandardMaterial({color:0x6d0a11,metalness:.6,
-    roughness:.4,envMapIntensity:1.1});
-  var collar=new THREE.Mesh(new THREE.TorusGeometry(.92,.08,14,48),collarMat);
-  collar.rotation.x=Math.PI/2; collar.scale.set(1,1.18,1);
-  collar.position.set(0,-1.40,-.12); g.add(collar);
+  var neck=new THREE.Mesh(new THREE.CylinderGeometry(.60,.68,.40,40,1,true),neckMat);
+  neck.scale.set(1,1,1.15); neck.position.set(0,-1.50,-.16); g.add(neck);
 
   var glow=new THREE.PointLight(0x66eaff,.9,6);
   glow.position.set(0,.35,1.9); g.add(glow);
