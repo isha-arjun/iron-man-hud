@@ -287,6 +287,7 @@
     <div class="row"><span class="k">Voice</span><span class="v" id="m-voice">OFF</span></div>
     <div class="row"><span class="k">Wake mode</span><span class="v gold" id="m-wake">ARMED</span></div>
     <div class="row"><span class="k">Calibration</span><span class="v cyan" id="m-calib">DEFAULT</span></div>
+    <div class="row"><span class="k">Helmet fit</span><span class="v gold" id="m-fit">FULL-HEAD · 100%</span></div>
     <div class="row"><span class="k">Audio</span><span class="v gold" id="m-audio">SFX ON · MUSIC OFF</span></div>
 
     <div class="bar-label"><span>Scan progress</span><b id="m-scan-t">0%</b></div>
@@ -297,7 +298,7 @@
     <div class="bar gold"><i id="m-rep" style="width:0%"></i></div>
 
     <div class="log" id="log" aria-live="polite"></div>
-    <p class="hint">Hold <b>REPULSOR</b> (or space) to charge. <b>F</b> faceplate · <b>H</b> helmet · <b>V</b> voice · <b>C</b> calibrate · <b>M</b> rock music.</p>
+    <p class="hint">Hold <b>REPULSOR</b> (or space) to charge. <b>F</b> faceplate · <b>H</b> helmet · <b>[ ]</b> helmet fit size · <b>V</b> voice · <b>C</b> calibrate · <b>M</b> rock music. Hair still poking out? Crank <b>FIT +</b> (or say “Jarvis, bigger helmet”).</p>
     <p class="hint">Voice: hit <b>VOICE</b>, then say <b>“Jarvis, open the faceplate”</b> · <b>“fire repulsor”</b> · <b>“play music”</b> · <b>“calibrate”</b> · <b>“go to sleep”</b> — then <b>“Jarvis”</b> wakes the suit.</p>
   </section>
 
@@ -317,7 +318,7 @@
 
       <div class="prompt" id="prompt">
         <h2 id="prompt-title">SUIT INTERFACE READY</h2>
-        <p id="prompt-text"><b>Simulated subject</b> wearing the real <b>MK85 helmet model</b>. Enable your camera and it <b>fully encloses your head</b> — hair, ears and jaw inside the shell — head turns, blinks, smile, jaw, brows, all tracked live. It first learns your <b>neutral face</b> for 2 seconds, so resting brows read as resting. Nothing leaves this device.</p>
+        <p id="prompt-text"><b>Simulated subject</b> wearing the real <b>MK85 helmet model</b>. Enable your camera and it <b>fully encloses your head</b> — hair, ears, jaw and neck inside the shell (crank <b>FIT +</b> if anything pokes out) — head turns, blinks, smile, jaw, brows, all tracked live. It first learns your <b>neutral face</b> for 2 seconds, so resting brows read as resting. Nothing leaves this device.</p>
         <button class="btn primary" id="btn-camera-prompt" type="button">⬢&nbsp; ENABLE CAMERA</button>
       </div>
 
@@ -344,6 +345,8 @@
       <button class="btn" id="btn-mirror" type="button" aria-pressed="true">MIRROR</button>
       <button class="btn" id="btn-helmet" type="button" aria-pressed="true">⬢ HELMET 3D</button>
       <button class="btn" id="btn-faceplate" type="button" aria-pressed="false">FACEPLATE: CLOSED</button>
+      <button class="btn" id="btn-fit-down" type="button" aria-label="Make helmet smaller">FIT −</button>
+      <button class="btn" id="btn-fit-up" type="button" aria-label="Make helmet bigger so it covers your whole head">FIT + · 100%</button>
       <button class="btn danger" id="btn-repulsor" type="button">⚡ HOLD: REPULSOR</button>
       <button class="btn" id="btn-voice" type="button" aria-pressed="false">🎙 VOICE: OFF</button>
       <button class="btn" id="btn-wake" type="button" aria-pressed="true">WAKE WORD: ON</button>
@@ -401,6 +404,7 @@ var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: r
 var state = {
   mode:"demo",            // demo | loading | live
   mirror:true, mesh:true, helmet:true, faceplateOpen:false, openAmt:0,
+  fitScale:1,             /* user-crankable helmet size (FIT − / FIT +, [ ]) */
   stream:null, faceMesh:null, sending:false,
   faces:[],               // latest processed faces (stage-normalised)
   lastFaceAt:0, lockStart:0, wasLocked:false,
@@ -682,21 +686,21 @@ demoTemplate = buildDemoTemplate();
 function demoFace(now){
   var t = now/1000 + 3; /* start mid-smile so the suit is alive on load */
   var cx, cy;
-  /* sized/centred so the full-enclosure helmet (~1.5x the face box)
-     fits inside the stage instead of clipping crown and chin */
+  /* sized/centred so the worn-fit helmet (~1.36x the face box, plus
+     neck seal) fills the stage without clipping crown/chin */
   if(state.mouse.active && now-state.mouse.at < 3500){
     cx = lerp(.5, state.mouse.x, .72);
-    cy = lerp(.40, state.mouse.y, .72);
+    cy = lerp(.37, state.mouse.y, .72);
   } else if(reduced){
-    cx=.5; cy=.40;
+    cx=.5; cy=.37;
   } else {
-    cx = .5 + Math.sin(t*.42)*.11;
-    cy = .40 + Math.sin(t*.61+1.2)*.03;
+    cx = .5 + Math.sin(t*.42)*.10;
+    cy = .37 + Math.sin(t*.61+1.2)*.025;
   }
   if(state.mouse.active && now-state.mouse.at < 3500){
-    cy = lerp(.40, state.mouse.y, .55);
+    cy = lerp(.37, state.mouse.y, .55);
   }
-  var faceHpx = Math.min(H*.34, W*.62) * (1 + Math.sin(t*.8)*.015);
+  var faceHpx = Math.min(H*.335, W*.60) * (1 + Math.sin(t*.8)*.015);
   var fh = faceHpx / H;                 /* face height as stage fraction */
   var fw = (faceHpx * .92) / W;         /* face width as stage fraction */
   /* blink: brief closures every ~3.4s */
@@ -713,7 +717,7 @@ function demoFace(now){
   var dExpr={ smile:dSmile, brow:clamp(.06+dSurp*.82+dSmile*.22-dFocus*.06,0,1),
     furrow:clamp(.04+dFocus*.92,0,1), mouth:mouthOpen, eyeL:eyeOpen, eyeR:eyeOpen };
   dExpr.label=classifyExpr(dExpr);
-  var yaw = (cx-.5)*90, pitch = (cy-.40)*80, roll = Math.sin(t*.5)*4;
+  var yaw = (cx-.5)*90, pitch = (cy-.37)*80, roll = Math.sin(t*.5)*4;
   var rollR = roll*Math.PI/180, cosR=Math.cos(rollR), sinR=Math.sin(rollR);
   var yawSquash = 1 - Math.abs(yaw)/220;
 
@@ -921,7 +925,7 @@ function buildProceduralHelmet(M){
   return { kind:"proc", group:g, pivot:pivot, jaw:jaw, grille:grille,
     eyeL:eyeL, eyeR:eyeR, eyeMatL:eyeMatL, eyeMatR:eyeMatR,
     browL:browL, browR:browR, cheekL:cheekL, cheekR:cheekR, glow:glow,
-    wasVisible:false, scale:1,
+    wasVisible:false, scaleX:1, scaleY:1, scaleZ:1,
     ex:{smile:0,brow:.4,furrow:0,mouth:0,eyeL:1,eyeR:1} };
 }
 
@@ -975,7 +979,7 @@ function buildMK85Helmet(parts){
   function mat(rough,doubleSide){ return new THREE.MeshStandardMaterial({
     vertexColors:true, metalness:.84, roughness:rough,
     envMapIntensity:1.25, side:doubleSide?THREE.DoubleSide:THREE.FrontSide }); }
-  var main=new THREE.Mesh(parts.main, mat(.36)); g.add(main);
+  var main=new THREE.Mesh(parts.main, mat(.36,true)); g.add(main);
 
   /* faceplate on its top hinge */
   var pivot=new THREE.Group(); pivot.position.set(0,.92,.70); g.add(pivot);
@@ -1006,10 +1010,23 @@ function buildMK85Helmet(parts){
 
   /* jaw + lower lip on an ear-axis pivot: chin drops/back as mouth opens */
   var jawPivot=new THREE.Group(); jawPivot.position.set(0,-.15,-.20); g.add(jawPivot);
-  var jaw=new THREE.Mesh(parts.jaw, mat(.34));
+  var jaw=new THREE.Mesh(parts.jaw, mat(.34,true));
   jaw.position.set(0,.15,.20); jawPivot.add(jaw);
   var lip=new THREE.Mesh(parts.lowerLip, mat(.30,true));
   lip.position.set(0,.15,.20); jawPivot.add(lip);
+
+  /* neck seal: the MK85 model ends at the jaw, so hair and neck below
+     the chin used to show under the shell. A dark suit collar under
+     the jaw closes that gap and sells the full enclosure. */
+  var neckMat=new THREE.MeshStandardMaterial({color:0x14161c,metalness:.55,
+    roughness:.5,side:THREE.DoubleSide,envMapIntensity:.9});
+  var neck=new THREE.Mesh(new THREE.CylinderGeometry(.88,1.04,.66,40,1,true),neckMat);
+  neck.scale.set(1,1,1.18); neck.position.set(0,-1.60,-.12); g.add(neck);
+  var collarMat=new THREE.MeshStandardMaterial({color:0x6d0a11,metalness:.6,
+    roughness:.4,envMapIntensity:1.1});
+  var collar=new THREE.Mesh(new THREE.TorusGeometry(.92,.08,14,48),collarMat);
+  collar.rotation.x=Math.PI/2; collar.scale.set(1,1.18,1);
+  collar.position.set(0,-1.40,-.12); g.add(collar);
 
   var glow=new THREE.PointLight(0x66eaff,.9,6);
   glow.position.set(0,.35,1.9); g.add(glow);
@@ -1017,7 +1034,7 @@ function buildMK85Helmet(parts){
   g.visible=false;
   return { kind:"mk85", group:g, pivot:pivot, jawPivot:jawPivot,
     eyeL:eyeL, eyeR:eyeR, eyeMatL:eyeMatL, eyeMatR:eyeMatR, glow:glow,
-    wasVisible:false, scale:1,
+    wasVisible:false, scaleX:1, scaleY:1, scaleZ:1,
     ex:{smile:0,brow:.05,furrow:0,mouth:0,eyeL:1,eyeR:1} };
 }
 
@@ -1098,51 +1115,65 @@ function updateHelmets(faces, now){
     if(!show){ h.wasVisible=false; return; }
 
     /* --- track position / size / head pose ---
-       FULL-ENCLOSURE FIT. The landmark box is only forehead->chin and
-       cheek->cheek: hair, ears and jaw all live OUTSIDE it, so a helmet
-       sized ~1.1x the box (the old fit, once perspective shrink from
-       pushing it back in Z is counted) leaves them poking out. Instead:
-       projected helmet = ~1.48x box height and ~1.44x box width, taking
-       the LARGER of the two scales (never the average) so neither axis
-       can undershoot — that also keeps the size steady when a head turn
-       foreshortens the box. Anchored on the eye line (the model's origin
-       and roughly the crown->chin midpoint), nudged a touch low so the
-       jaw sits well inside, with X on the head-silhouette centre so a
-       turned head doesn't drag the shell sideways. Scale and position
-       are compensated for the helmet sitting back in Z, so what is
-       solved for is what actually projects on screen. */
+       WORN fit, not bucket fit. Live screenshot diagnosis: the old
+       1.82x-height / 1.78x-width shell (taking the LARGER axis, so
+       the wide landmark box inflated height too) floated like a
+       bucket — crown far above the head, jaw at the chest, face
+       sitting in the bottom of the opening with the shell interior
+       showing above it. A real helmet is only modestly bigger than
+       the head: crown ~0.28 box-heights above the hairline landmark,
+       jaw just below the chin, sides a hair's breadth past the
+       cheeks. So height and width are now solved SEPARATELY
+       (anisotropic scale): projected height 1.36x box height,
+       projected width 1.42x box width, the extra width coming from
+       stretching X only (clamped to 1.30x the Y scale so the shell
+       never looks squashed) — that swallows hair and ears at the
+       sides without making the helmet taller. Anchored on the eye
+       line (the model's origin is its eye slits) nudged 0.04 box
+       heights low, X on the cheek centre. FIT − / FIT + still
+       scales the whole shell for anyone who wants it roomier.
+       Scale and position are compensated for the helmet sitting
+       back in Z, so what is solved for is what projects on screen. */
     var mk=h.kind==="mk85";
-    var fit=mk ? {modelW:2.00, modelH:2.87, eyeY:0,   coverW:1.44, coverH:1.48, back:.82}
-               : {modelW:2.55, modelH:3.37, eyeY:.38, coverW:1.42, coverH:1.58, back:.35};
+    var fit=mk ? {modelW:2.00, modelH:2.87, eyeY:0,   coverW:1.42, coverH:1.36, back:.82}
+               : {modelW:2.55, modelH:3.37, eyeY:.38, coverW:1.40, coverH:1.38, back:.35};
     var eyeMidY=(face.keys.leftEye.y+face.keys.rightEye.y)/2;
-    var anchorX=face.box.x+face.box.w/2;
-    var anchorY=eyeMidY+face.box.h*.025
-      -Math.sin(clamp(face.pitch,-38,38)*Math.PI/180)*face.box.h*.16;
-    var baseScale=Math.max(
-      visH*face.box.h*fit.coverH/fit.modelH,
-      visW*face.box.w*fit.coverW/fit.modelW);
-    /* solve ts = baseScale*(10-tz)/10 with tz=-back*ts (camera at z=10) */
-    var ts=baseScale/(1-baseScale*fit.back/10)*(1+state.repulsor*.025);
-    var tz=-fit.back*ts;
+    var cheekMidX=(face.keys.cheekL.x+face.keys.cheekR.x)/2;
+    var anchorX=(cheekMidX+face.box.x+face.box.w/2)/2;
+    var anchorY=eyeMidY+face.box.h*.04
+      -Math.sin(clamp(face.pitch,-38,38)*Math.PI/180)*face.box.h*.10;
+    var pulse=1+state.repulsor*.025;
+    var baseY=visH*face.box.h*fit.coverH/fit.modelH * state.fitScale;
+    var baseX=visW*face.box.w*fit.coverW/fit.modelW * state.fitScale;
+    /* widen sideways for hair/ears, but never distort past 1.30x */
+    baseX=clamp(baseX, baseY*.98, baseY*1.30);
+    /* solve tsY = baseY*(10-tz)/10 with tz=-back*tsY (camera at z=10) */
+    var tsY=baseY/(1-baseY*fit.back/10)*pulse;
+    var tz=-fit.back*tsY;
     var depth=(10-tz)/10; /* perspective compensation for position too */
+    var tsX=baseX*depth*pulse, tsZ=tsY;
     var tx=(anchorX-.5)*visW*depth;
-    var ty=(.5-anchorY)*visH*depth-fit.eyeY*ts;
+    var ty=(.5-anchorY)*visH*depth-fit.eyeY*tsY;
     _e.set(clamp(face.pitch,-38,38)*Math.PI/180*.85,
            clamp(face.yaw,-52,52)*Math.PI/180*.92,
            -clamp(face.roll,-40,40)*Math.PI/180);
     _q.setFromEuler(_e);
     if(!h.wasVisible){
-      h.group.position.set(tx,ty,tz); h.scale=ts;
+      h.group.position.set(tx,ty,tz);
+      h.scaleX=tsX; h.scaleY=tsY; h.scaleZ=tsZ;
       h.group.quaternion.copy(_q); h.wasVisible=true;
     }else{
-      /* snappy enough that a moving head never outruns its own shell */
-      h.group.position.x=lerp(h.group.position.x,tx,.58);
-      h.group.position.y=lerp(h.group.position.y,ty,.58);
-      h.group.position.z=lerp(h.group.position.z,tz,.5);
-      h.scale=lerp(h.scale,ts,.52);
-      h.group.quaternion.slerp(_q,.5);
+      /* tight tracking: at the ~7 FPS a busy laptop manages, a lazy
+         lerp leaves the shell visibly trailing the head */
+      h.group.position.x=lerp(h.group.position.x,tx,.86);
+      h.group.position.y=lerp(h.group.position.y,ty,.86);
+      h.group.position.z=lerp(h.group.position.z,tz,.78);
+      h.scaleX=lerp(h.scaleX,tsX,.82);
+      h.scaleY=lerp(h.scaleY,tsY,.82);
+      h.scaleZ=lerp(h.scaleZ,tsZ,.82);
+      h.group.quaternion.slerp(_q,.78);
     }
-    h.group.scale.set(h.scale,h.scale,h.scale);
+    h.group.scale.set(h.scaleX,h.scaleY,h.scaleZ);
 
     /* --- expression drives the armour --- */
     var src=face.expr||{smile:0,brow:.4,furrow:0,mouth:face.mouthOpen||0,
@@ -1162,11 +1193,14 @@ function updateHelmets(faces, now){
     h.glow.intensity=.45+((ex.eyeL+ex.eyeR)/2)*.85+state.repulsor*2.2;
 
     if(mk){
-      /* faceplate flips up on its hinge; jaw drops with the mouth */
-      h.pivot.rotation.x=-1.08*open;
-      h.pivot.position.y=.92+.16*open;
-      h.jawPivot.rotation.x=ex.mouth*.17*(1-open*.4)+open*.10;
-      h.jawPivot.position.y=-.15-ex.mouth*.045-open*.06;
+      /* faceplate flips up and back over the crown (not towering
+         above it like a hat); jaw stays seated when open so the
+         opening frames the face instead of dropping to the chest */
+      h.pivot.rotation.x=-.92*open;
+      h.pivot.position.y=.92+.08*open;
+      h.pivot.position.z=.70-.22*open;
+      h.jawPivot.rotation.x=ex.mouth*.17*(1-open*.4)+open*.04;
+      h.jawPivot.position.y=-.15-ex.mouth*.045-open*.02;
       /* eye slits: blink, smile-squint, brow lift, furrow slant */
       var squint=1-ex.smile*.22;
       h.eyeL.slit.scale.y=(.14+.86*ex.eyeL)*squint;
@@ -2025,6 +2059,21 @@ function setHelmet(on){
   $("btn-helmet").setAttribute("aria-pressed",String(on));
   log("MK85 helmet "+(on?"deployed":"retracted"),"hl");
 }
+function setFit(delta){
+  var next=clamp(Math.round((state.fitScale+delta)*100)/100,.8,1.45);
+  if(next===state.fitScale){
+    log("Helmet fit already at "+Math.round(next*100)+"% — "+
+      (delta>0?"maximum enclosure":"minimum"),"warn");
+    return next;
+  }
+  state.fitScale=next;
+  var pct=Math.round(next*100)+"%";
+  $("btn-fit-up").textContent="FIT + · "+pct;
+  $("m-fit").textContent="FULL-HEAD · "+pct;
+  sfxServo(true);
+  log("Helmet fit "+pct+" — shell "+(delta>0?"expanded around your whole head":"tightened"),"hl");
+  return next;
+}
 function setStandby(on){
   state.standby=on;
   document.body.classList.toggle("standby",on);
@@ -2076,6 +2125,16 @@ function runCommand(cmd){
   if(has(/\bfaceplate\b/)){ setFaceplate(!state.faceplateOpen);
     speak(state.faceplateOpen?"Faceplate open.":"Faceplate sealed.");
     return "Faceplate "+(state.faceplateOpen?"open.":"sealed."); }
+  if(has(/\b(bigger|larger|enlarge|expand|grow)\b.*\b(helmet|shell|fit)\b/)||has(/\bhelmet (bigger|larger)\b/)||has(/\bcover my (whole|full|entire) head\b/)){
+    setHelmet(true); var up=Math.round(setFit(.14)*100);
+    speak("Expanding the shell. Helmet fit "+up+" percent. Whole head enclosed.");
+    return "Helmet fit "+up+"%.";
+  }
+  if(has(/\b(smaller|shrink|tighten|reduce)\b.*\b(helmet|shell|fit)\b/)||has(/\bhelmet smaller\b/)){
+    var down=Math.round(setFit(-.14)*100);
+    speak("Tightening the shell. Helmet fit "+down+" percent.");
+    return "Helmet fit "+down+"%.";
+  }
   if(has(/\b(remove|retract|hide|take off|helmet off)\b.*\bhelmet\b/)||has(/\bhelmet off\b/)){
     setHelmet(false); speak("Helmet retracted."); return "Helmet retracted.";
   }
@@ -2254,7 +2313,7 @@ $("btn-demo").addEventListener("click", function(){
   state.mode="demo"; state.wasLocked=false; state.scan=0;
   $("prompt-title").textContent="SUIT INTERFACE READY";
   var p=$("prompt-text");
-  p.innerHTML="<b>Simulated subject</b> wearing the real <b>MK85 helmet model</b>. Enable your camera and it <b>fully encloses your head</b> — hair, ears and jaw inside the shell — head turns, blinks, smile, jaw, brows, all tracked live. It first learns your <b>neutral face</b> for 2 seconds, so resting brows read as resting. Nothing leaves this device.";
+  p.innerHTML="<b>Simulated subject</b> wearing the real <b>MK85 helmet model</b>. Enable your camera and it <b>fully encloses your head</b> — hair, ears, jaw and neck inside the shell (crank <b>FIT +</b> if anything pokes out) — head turns, blinks, smile, jaw, brows, all tracked live. It first learns your <b>neutral face</b> for 2 seconds, so resting brows read as resting. Nothing leaves this device.";
   p.className="";
   setModeUI(); say("demo",true);
 });
@@ -2271,12 +2330,16 @@ $("btn-mirror").addEventListener("click", function(){
 });
 
 $("btn-helmet").addEventListener("click", function(){ setHelmet(!state.helmet); });
+$("btn-fit-up").addEventListener("click", function(){ setHelmet(true); setFit(.07); });
+$("btn-fit-down").addEventListener("click", function(){ setFit(-.07); });
 function toggleFaceplate(){ setFaceplate(!state.faceplateOpen); }
 $("btn-faceplate").addEventListener("click", toggleFaceplate);
 window.addEventListener("keydown", function(e){
   if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if(e.code==="KeyF") toggleFaceplate();
   if(e.code==="KeyH") setHelmet(!state.helmet);
+  if(e.code==="BracketRight"){ setHelmet(true); setFit(.07); }
+  if(e.code==="BracketLeft") setFit(-.07);
   if(e.code==="KeyV") $("btn-voice").click();
   if(e.code==="KeyC") $("btn-calib").click();
   if(e.code==="KeyM") setMusic(!state.musicOn);
