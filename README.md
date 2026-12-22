@@ -7,6 +7,7 @@ Face-tracking Mark LXXXV (Mk85) Iron Man helmet HUD in the browser.
 - Voice commands + wake mode ("Jarvis, ...")
 - Procedural rock music and suit sound effects
 - Repulsor, faceplate flip, snapshot
+- FULL SUIT mode (button, B key, or "Jarvis, suit up"): full CAD suit body under the tracked helmet, arc reactor and palm repulsors, camera pulls back head-to-boots
 
 Open `index.html` or the live Vercel deployment, enable camera, and suit up. All face processing is on-device.
 
